@@ -58,7 +58,7 @@ Before relying on extraction in production:
 4. Avoid depending on German labels such as `Heizverbräuche` and `Warmwasserverbräuche` for category detection.
 5. Handle absent readings and placeholders such as `-`; parse decimal commas carefully and preserve raw strings for diagnostics if useful.
 6. Add fixtures for missing values, changed ordering, unexpected categories, and login failures.
-7. Use a safe XML parsing approach: do not resolve external entities or load remote schemas, and bound response size. The client currently enforces a configurable 2 MiB default limit while streaming the response.
+7. Use a safe XML parsing approach: do not resolve external entities or load remote schemas, and bound response size. The client currently enforces a configurable 5 MiB default limit while streaming the response.
 
 ## MVP architecture
 

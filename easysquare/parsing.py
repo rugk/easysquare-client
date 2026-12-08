@@ -9,7 +9,7 @@ from typing import Literal, TypedDict
 from .errors import ResponseParseError
 
 
-MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 _UUID_RE = re.compile(
     r"\b[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\b"
