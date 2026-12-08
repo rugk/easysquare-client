@@ -174,8 +174,6 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
     This initial parser therefore extracts visible category names, periods,
     UUIDs, kWh strings, and percentages without assigning meanings to metrics.
     """
-    _validate_xml_content(xml_content)
-
     try:
         root = ET.fromstring(xml_content)
     except ET.ParseError as err:
@@ -222,18 +220,6 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
         )
 
     return entries
-
-
-def _validate_xml_content(xml_content: str | bytes) -> None:
-    """Reject unsafe or unusably large XML responses before parsing."""
-    if isinstance(xml_content, bytes):
-        if b"<!DOCTYPE" in xml_content.upper():
-            raise ResponseParseError("DOCTYPE declarations are not allowed")
-    elif "<!DOCTYPE" in xml_content.upper():
-        raise ResponseParseError("DOCTYPE declarations are not allowed")
-
-    if len(xml_content) > 5_000_000:
-        raise ResponseParseError("Easysquare XML response is unexpectedly large")
 
 
 def _find_consumption_candidate(
