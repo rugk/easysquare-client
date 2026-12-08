@@ -1,67 +1,127 @@
-"""Tests for parsing the visible fields in box-list responses."""
+"""Tests for Easysquare box-list parsing and client retrieval."""
 
 import unittest
+from unittest.mock import MagicMock
 
-from easysquare.client import parse_boxlist
+from easysquare.client import EasysquareClient, EasysquareConfig
+from easysquare.errors import EasysquareError, ResponseParseError
+from easysquare.parsing import MAX_RESPONSE_BYTES, parse_boxlist
+
+
+_BOXLIST_XML = """<?xml version="1.0"?>
+<boxlist xmlns="http://www.openpromos.com/OPPC/XMLForms">
+  <section>
+    <box boxid="HEATING">
+      <head>
+        <id>11111111-1111-4111-8111-111111111111</id>
+        <originalId>22222222-2222-4222-8222-222222222222</originalId>
+        <details>
+          <row title="Verbrauch">196,517 kWh</row>
+          <row title="Monatsabw.">166,66 %</row>
+          <row title="Gebäude-Ø">-4,03 %</row>
+        </details>
+        <sortCriteria>
+          <criterion title="Zeitraum">2026-10</criterion>
+        </sortCriteria>
+        <category>Warmwasserverbräuche 2026</category>
+      </head>
+    </box>
+    <box boxid="HOT_WATER">
+      <head>
+        <id>33333333-3333-4333-8333-333333333333</id>
+        <originalId>44444444-4444-4444-8444-444444444444</originalId>
+        <details>
+          <row title="Verbrauch">37,681 kWh</row>
+          <row title="Monatsabw.">-7,42 %</row>
+        </details>
+        <sortCriteria>
+          <criterion title="Zeitraum">2026-10</criterion>
+        </sortCriteria>
+        <category>Heizverbräuche 2026</category>
+      </head>
+    </box>
+  </section>
+</boxlist>"""
 
 
 class ParseBoxlistTests(unittest.TestCase):
-    """Tests for parsing Easysquare box-list XML responses."""
+    """Tests for parsing Easysquare box-list responses."""
 
-    def test_extracts_heating_and_hot_water_entries(self) -> None:
-        """Extract visible category, period, consumption, and percentage fields."""
-        xml = """<?xml version=\"1.0\"?>
-        <root>
-          <entry>
-            <id>0A10B1B9-0208-1FD1-B9DD-F7B6DC1D5810</id>
-            <formId>A3E114BA-E14A-EF68-D5EC-BF6C69219F92</formId>
-            <timestamp>2026-11-23T03:30:15Z</timestamp>
-            <description>Lesen Sie hier Ihre monatlichen Verbräuche!</description>
-            <value>196,517 kWh</value>
-            <comparison>166,66 %</comparison>
-            <comparison>-4,03 %</comparison>
-            <period>2026-10</period>
-            <icon>sap-icon://Promos/running-costs</icon>
-            <title>Heizverbräuche 2026</title>
-          </entry>
-          <entry>
-            <id>0A10B1B9-0208-1FD1-B9DD-F7B7D7931810</id>
-            <formId>FF71315A-65EC-39E8-24E3-CF9C910FA3F0</formId>
-            <timestamp>2026-11-23T03:30:15Z</timestamp>
-            <value>37,681 kWh</value>
-            <comparison>-7,42 %</comparison>
-            <period>2026-10</period>
-            <icon>sap-icon://Promos/bathtub</icon>
-            <title>Warmwasserverbräuche 2026</title>
-          </entry>
-        </root>"""
-
-        result = parse_boxlist(xml)
+    def test_extracts_entries_by_box_id_and_head_structure(self) -> None:
+        """Use box IDs and per-head child elements rather than display labels."""
+        result = parse_boxlist(_BOXLIST_XML)
 
         self.assertEqual(len(result), 2)
         self.assertEqual(result[0]["category"], "heating")
         self.assertEqual(result[0]["period"], "2026-10")
+        self.assertEqual(
+            result[0]["ids"],
+            [
+                "11111111-1111-4111-8111-111111111111",
+                "22222222-2222-4222-8222-222222222222",
+            ],
+        )
         self.assertEqual(result[0]["consumption_kwh"], ["196,517"])
         self.assertEqual(result[0]["percentages"], ["166,66 %", "-4,03 %"])
         self.assertEqual(result[1]["category"], "hot_water")
         self.assertEqual(result[1]["consumption_kwh"], ["37,681"])
 
-    def test_accepts_doctype_and_large_valid_xml(self) -> None:
-        """Parse valid XML even with a DOCTYPE."""
-        xml = (
-            b"<!DOCTYPE root>"
-            b"<root><entry>"
-            b"<id>0A10B1B9-0208-1FD1-B9DD-F7B6DC1D5810</id>"
-            b"<period>2026-10</period>"
-            b"<title>Heizverbr&#228;uche 2026</title>"
-            b"</entry>"
-            b"</root>"
+    def test_does_not_infer_category_from_display_text(self) -> None:
+        """Ignore localized labels when the record has no recognized box ID."""
+        xml = """<boxlist>
+          <box boxid="UNKNOWN">
+            <head>
+              <id>11111111-1111-4111-8111-111111111111</id>
+              <sortCriteria><criterion>2026-10</criterion></sortCriteria>
+              <category>Heizverbräuche 2026</category>
+            </head>
+          </box>
+        </boxlist>"""
+
+        with self.assertRaises(ResponseParseError):
+            parse_boxlist(xml)
+
+    def test_rejects_responses_over_size_limit(self) -> None:
+        """Reject oversized XML before parsing."""
+        xml = b" " * (MAX_RESPONSE_BYTES + 1)
+
+        with self.assertRaises(ResponseParseError):
+            parse_boxlist(xml)
+
+
+class EasysquareClientTests(unittest.TestCase):
+    """Tests for HTTP retrieval behavior."""
+
+    def test_streams_and_parses_boxlist_response(self) -> None:
+        """Fetch the response as a bounded stream and parse its XML."""
+        session = MagicMock()
+        response = session.get.return_value.__enter__.return_value
+        response.iter_content.return_value = [_BOXLIST_XML.encode("utf-8")]
+        client = EasysquareClient(session=session)
+        client._logged_in = True
+
+        result = client.get_consumption_entries()
+
+        self.assertEqual(len(result), 2)
+        session.get.assert_called_once()
+        self.assertTrue(session.get.call_args.kwargs["stream"])
+        session.get.return_value.__exit__.assert_called_once()
+
+    def test_rejects_oversized_http_response(self) -> None:
+        """Stop streaming when the configured response limit is exceeded."""
+        session = MagicMock()
+        response = session.get.return_value.__enter__.return_value
+        response.iter_content.return_value = [b"x" * 11]
+        client = EasysquareClient(
+            config=EasysquareConfig(max_response_bytes=10),
+            session=session,
         )
+        client._logged_in = True
 
-        result = parse_boxlist(xml)
+        with self.assertRaisesRegex(EasysquareError, "exceeds the 10-byte limit"):
+            client.get_consumption_entries()
 
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]["category"], "heating")
+        session.get.return_value.__exit__.assert_called_once()
 
 
 if __name__ == "__main__":

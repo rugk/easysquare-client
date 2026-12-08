@@ -46,21 +46,23 @@ Session-cookie values are bearer-like secrets. The supplied captures include ses
 
 ## Parsing guidance and limitations
 
-The formatted attachments flatten or omit the original XML element structure. They show useful display text and values but are insufficient to establish reliable tag-to-field mappings. The MVP's initial parser therefore uses visible category text, period patterns, UUIDs, kWh strings, and percentage strings without claiming the percentages' semantics. This is a provisional strategy, not a robust XML contract.
+The supplied formatted box-list XML retains useful structure: entries are represented by `head` elements inside `box` elements, with `id` and `originalId` children, period criteria under `sortCriteria`, and display values in `details/row`. In that capture, the containing boxes use `boxid="HEATING"` and `boxid="HOT_WATER"`. These identifiers provide a better category signal than localized category labels for this captured instance, but their consistency across portal instances is unverified.
+
+The parser uses those box IDs to classify entries and extracts each period, identifier, and visible detail value from its corresponding `head`. It preserves kWh and percentage values as strings and does not claim the percentages' meanings. The observed XML namespace and element structure are still based on one supplied response, not a guaranteed API contract.
 
 Before relying on extraction in production:
 
 1. Capture the raw box-list response body and sanitize it before saving it as a fixture.
-2. Inspect actual element names, namespaces, attributes, and per-entry boundaries.
-3. Prefer stable machine-readable identifiers and structured values over localized display text or element order.
-4. Avoid depending on German labels such as `Heizverbräuche` and `Warmwasserverbräuche` if stable IDs or icons are available.
+2. Verify element names, namespaces, attributes, box IDs, and per-entry boundaries against another sanitized response.
+3. Prefer stable machine-readable identifiers and structured values over localized display text or element order, while validating that identifiers such as `HEATING` and `HOT_WATER` remain stable across instances.
+4. Avoid depending on German labels such as `Heizverbräuche` and `Warmwasserverbräuche` for category detection.
 5. Handle absent readings and placeholders such as `-`; parse decimal commas carefully and preserve raw strings for diagnostics if useful.
 6. Add fixtures for missing values, changed ordering, unexpected categories, and login failures.
-7. Use a safe XML parsing approach: do not resolve external entities or load remote schemas, and bound response size.
+7. Use a safe XML parsing approach: do not resolve external entities or load remote schemas, and bound response size. The client currently enforces a configurable 2 MiB default limit while streaming the response.
 
 ## MVP architecture
 
-Keep the extractor independent of Home Assistant. The client should own the HTTP session, login, request parameters, and parsing. Return normalized records containing category, period, consumption, unit, and any comparison strings whose meaning is not yet verified. A CLI can be used to validate retrieval before Home Assistant sensors or coordinators are introduced.
+Keep the extractor independent of Home Assistant. The client should own the HTTP session, login, and request parameters; a separate parser should turn the box-list XML into structured entries. Return normalized records containing category, period, consumption, unit, and any comparison strings whose meaning is not yet verified. A CLI can be used to validate retrieval before Home Assistant sensors or coordinators are introduced.
 
 Use timeouts, handle non-success statuses explicitly, and poll infrequently because this data is expected to update infrequently. Do not log credentials, cookies, or detailed personal form responses.
 

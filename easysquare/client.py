@@ -3,35 +3,30 @@
 from __future__ import annotations
 
 import base64
-import re
 import time
 import uuid
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
 import requests
 
-
-_UUID_RE = re.compile(
-    r"\b[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\b"
+from .errors import AuthenticationError, EasysquareError, ResponseParseError
+from .parsing import (
+    MAX_RESPONSE_BYTES,
+    ConsumptionEntry,
+    parse_boxlist,
 )
-_MONTH_RE = re.compile(r"(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])(?!-\d)")
-_KWH_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*kWh\b", re.IGNORECASE)
-_PERCENT_RE = re.compile(r"[+-]?\d+(?:[.,]\d+)?\s*%")
 
-
-class EasysquareError(Exception):
-    """Base error for Easysquare client failures."""
-
-
-class AuthenticationError(EasysquareError):
-    """Raised when the portal rejects or fails to establish a login."""
-
-
-class ResponseParseError(EasysquareError):
-    """Raised when the portal response cannot be parsed."""
+__all__ = [
+    "AuthenticationError",
+    "ConsumptionEntry",
+    "EasysquareClient",
+    "EasysquareConfig",
+    "EasysquareError",
+    "ResponseParseError",
+    "parse_boxlist",
+]
 
 
 @dataclass(frozen=True)
@@ -45,6 +40,7 @@ class EasysquareConfig:
     portal_version: str = "6.280.5"
     language: str = "de"
     timeout_seconds: float = 30.0
+    max_response_bytes: int = MAX_RESPONSE_BYTES
 
 
 class EasysquareClient:
@@ -56,7 +52,7 @@ class EasysquareClient:
         session: requests.Session | None = None,
     ) -> None:
         self.config = config or EasysquareConfig()
-        self.session = session or requests.Session()
+        self.session = session if session is not None else requests.Session()
         self._logged_in = False
 
     def close(self) -> None:
@@ -128,7 +124,7 @@ class EasysquareClient:
 
         self._logged_in = True
 
-    def get_consumption_entries(self) -> list[dict[str, Any]]:
+    def get_consumption_entries(self) -> list[ConsumptionEntry]:
         """Fetch and parse the consumption box list."""
         if not self._logged_in:
             raise EasysquareError("Call login() before requesting consumption data")
@@ -146,7 +142,7 @@ class EasysquareClient:
         }
 
         try:
-            response = self.session.get(
+            with self.session.get(
                 url,
                 params=params,
                 headers={
@@ -157,98 +153,33 @@ class EasysquareClient:
                     ),
                 },
                 timeout=self.config.timeout_seconds,
-            )
-            response.raise_for_status()
+                stream=True,
+            ) as response:
+                response.raise_for_status()
+                content = _read_bounded_response(
+                    response,
+                    self.config.max_response_bytes,
+                )
         except requests.RequestException as err:
             raise EasysquareError(
                 "Could not retrieve the Easysquare consumption box list"
             ) from err
 
-        return parse_boxlist(response.content)
+        return parse_boxlist(content, max_bytes=self.config.max_response_bytes)
 
 
-def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
-    """Extract recognizable monthly entries from a box-list XML response.
-
-    The supplied formatted examples do not retain original XML element names.
-    This initial parser therefore extracts visible category names, periods,
-    UUIDs, kWh strings, and percentages without assigning meanings to metrics.
-    """
-    try:
-        root = ET.fromstring(xml_content)
-    except ET.ParseError as err:
-        raise ResponseParseError("Easysquare returned invalid XML") from err
-
-    parents = {child: parent for parent in root.iter() for child in parent}
-    entries: list[dict[str, Any]] = []
-    seen: set[tuple[str, str, str]] = set()
-
-    for element in root.iter():
-        category = _category_from_text(_direct_text(element))
-        if category is None:
+def _read_bounded_response(
+    response: requests.Response,
+    max_bytes: int,
+) -> bytes:
+    """Read a streamed response without exceeding the configured size limit."""
+    content = bytearray()
+    for chunk in response.iter_content(chunk_size=64 * 1024):
+        if not chunk:
             continue
-
-        candidate = _find_consumption_candidate(element, parents)
-        if candidate is None:
-            continue
-
-        candidate_text = _normalized_text(candidate)
-        ids = _UUID_RE.findall(candidate_text)
-        months = _MONTH_RE.findall(candidate_text)
-        if not ids or not months:
-            continue
-
-        key = (category, months[-1], ids[0])
-        if key in seen:
-            continue
-        seen.add(key)
-
-        entries.append(
-            {
-                "category": category,
-                "period": months[-1],
-                "ids": list(dict.fromkeys(ids)),
-                "consumption_kwh": _KWH_RE.findall(candidate_text),
-                "percentages": _PERCENT_RE.findall(candidate_text),
-            }
-        )
-
-    if not entries:
-        raise ResponseParseError(
-            "No recognizable monthly consumption entries found. "
-            "The portal response structure may have changed."
-        )
-
-    return entries
-
-
-def _find_consumption_candidate(
-    element: ET.Element,
-    parents: dict[ET.Element, ET.Element],
-) -> ET.Element | None:
-    """Find the nearest ancestor containing a UUID and month."""
-    candidate: ET.Element | None = element
-    while candidate is not None:
-        candidate_text = _normalized_text(candidate)
-        if _UUID_RE.search(candidate_text) and _MONTH_RE.search(candidate_text):
-            break
-        candidate = parents.get(candidate)
-    return candidate
-
-
-def _normalized_text(element: ET.Element) -> str:
-    """Join and normalize text in an XML element and its descendants."""
-    return " ".join(" ".join(element.itertext()).split())
-
-
-def _category_from_text(text: str) -> str | None:
-    """Map captured German category labels to MVP category names."""
-    if "Warmwasserverbräuche" in text:
-        return "hot_water"
-    if "Heizverbräuche" in text:
-        return "heating"
-    return None
-
-def _direct_text(element: ET.Element) -> str:
-    """Return normalized text contained directly in one XML element."""
-    return " ".join((element.text or "").split())
+        if len(content) + len(chunk) > max_bytes:
+            raise EasysquareError(
+                f"Easysquare response exceeds the {max_bytes}-byte limit"
+            )
+        content.extend(chunk)
+    return bytes(content)
