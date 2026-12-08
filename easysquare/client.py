@@ -174,14 +174,7 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
     This initial parser therefore extracts visible category names, periods,
     UUIDs, kWh strings, and percentages without assigning meanings to metrics.
     """
-    if isinstance(xml_content, bytes):
-        if b"<!DOCTYPE" in xml_content.upper():
-            raise ResponseParseError("DOCTYPE declarations are not allowed")
-    elif "<!DOCTYPE" in xml_content.upper():
-        raise ResponseParseError("DOCTYPE declarations are not allowed")
-
-    if len(xml_content) > 5_000_000:
-        raise ResponseParseError("Easysquare XML response is unexpectedly large")
+    _validate_xml_content(xml_content)
 
     try:
         root = ET.fromstring(xml_content)
@@ -197,13 +190,7 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
         if category is None:
             continue
 
-        candidate: ET.Element | None = element
-        while candidate is not None:
-            candidate_text = _normalized_text(candidate)
-            if _UUID_RE.search(candidate_text) and _MONTH_RE.search(candidate_text):
-                break
-            candidate = parents.get(candidate)
-
+        candidate = _find_consumption_candidate(element, parents)
         if candidate is None:
             continue
 
@@ -235,6 +222,32 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
         )
 
     return entries
+
+
+def _validate_xml_content(xml_content: str | bytes) -> None:
+    """Reject unsafe or unusably large XML responses before parsing."""
+    if isinstance(xml_content, bytes):
+        if b"<!DOCTYPE" in xml_content.upper():
+            raise ResponseParseError("DOCTYPE declarations are not allowed")
+    elif "<!DOCTYPE" in xml_content.upper():
+        raise ResponseParseError("DOCTYPE declarations are not allowed")
+
+    if len(xml_content) > 5_000_000:
+        raise ResponseParseError("Easysquare XML response is unexpectedly large")
+
+
+def _find_consumption_candidate(
+    element: ET.Element,
+    parents: dict[ET.Element, ET.Element],
+) -> ET.Element | None:
+    """Find the nearest ancestor containing a UUID and month."""
+    candidate: ET.Element | None = element
+    while candidate is not None:
+        candidate_text = _normalized_text(candidate)
+        if _UUID_RE.search(candidate_text) and _MONTH_RE.search(candidate_text):
+            break
+        candidate = parents.get(candidate)
+    return candidate
 
 
 def _normalized_text(element: ET.Element) -> str:

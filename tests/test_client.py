@@ -6,7 +6,10 @@ from easysquare.client import ResponseParseError, parse_boxlist
 
 
 class ParseBoxlistTests(unittest.TestCase):
+    """Tests for parsing Easysquare box-list XML responses."""
+
     def test_extracts_heating_and_hot_water_entries(self) -> None:
+        """Extract visible category, period, consumption, and percentage fields."""
         xml = """<?xml version=\"1.0\"?>
         <root>
           <entry>
@@ -44,6 +47,7 @@ class ParseBoxlistTests(unittest.TestCase):
         self.assertEqual(result[1]["consumption_kwh"], ["37,681"])
 
     def test_rejects_doctype(self) -> None:
+        """Reject XML documents containing DOCTYPE declarations."""
         with self.assertRaises(ResponseParseError):
             parse_boxlist(b'<!DOCTYPE root [<!ENTITY x "x">]><root>&x;</root>')
 
