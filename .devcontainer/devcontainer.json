@@ -5,9 +5,6 @@
 	// Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
 	"image": "mcr.microsoft.com/devcontainers/python:2-3.14-trixie",
 	"features": {
-		"ghcr.io/paul-gilber/devcontainer-features/jinja2-cli-homebrew:1": {
-			"version": "latest"
-		},
 		"ghcr.io/devcontainers-extra/features/flake8:2": {
 			"version": "latest",
 			"plugins": "flake8-black flake8-isort flake8-print flake8-bandit flake8-pylint flake8-builtins flake8-spellcheck flake8-pytest-style flake8-django flake8-fastapi"
