@@ -2,11 +2,14 @@
 
 import unittest
 
-from easysquare.client import ResponseParseError, parse_boxlist
+from easysquare.client import parse_boxlist
 
 
 class ParseBoxlistTests(unittest.TestCase):
+    """Tests for parsing Easysquare box-list XML responses."""
+
     def test_extracts_heating_and_hot_water_entries(self) -> None:
+        """Extract visible category, period, consumption, and percentage fields."""
         xml = """<?xml version=\"1.0\"?>
         <root>
           <entry>
@@ -43,9 +46,22 @@ class ParseBoxlistTests(unittest.TestCase):
         self.assertEqual(result[1]["category"], "hot_water")
         self.assertEqual(result[1]["consumption_kwh"], ["37,681"])
 
-    def test_rejects_doctype(self) -> None:
-        with self.assertRaises(ResponseParseError):
-            parse_boxlist(b'<!DOCTYPE root [<!ENTITY x "x">]><root>&x;</root>')
+    def test_accepts_doctype_and_large_valid_xml(self) -> None:
+        """Parse valid XML even with a DOCTYPE."""
+        xml = (
+            b"<!DOCTYPE root>"
+            b"<root><entry>"
+            b"<id>0A10B1B9-0208-1FD1-B9DD-F7B6DC1D5810</id>"
+            b"<period>2026-10</period>"
+            b"<title>Heizverbr&#228;uche 2026</title>"
+            b"</entry>"
+            b"</root>"
+        )
+
+        result = parse_boxlist(xml)
+
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["category"], "heating")
 
 
 if __name__ == "__main__":

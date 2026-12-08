@@ -17,6 +17,7 @@ from .client import (
 
 
 def main() -> int:
+    """Run the command-line client and print consumption data as JSON."""
     parser = argparse.ArgumentParser(
         description="Fetch Easysquare heating and hot-water consumption data."
     )
