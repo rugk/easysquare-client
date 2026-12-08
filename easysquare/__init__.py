@@ -1,0 +1,1 @@
+"""Easysquare consumption data MVP."""
