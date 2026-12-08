@@ -13,6 +13,9 @@ This repository contains a small, standalone Python client for retrieving heatin
 - Treat the remote XML as untrusted input. Avoid loading external entities or schemas, impose reasonable response limits, and fail clearly on unexpected response formats.
 - Do not infer the meaning of localized fields or comparison values without evidence from the raw response structure.
 
+### Code-style
+- avoid using abbreviations in variables etc.
+
 ## Security and privacy
 
 - Never commit credentials, encoded credentials, session cookies, unredacted HAR files, or tenant personal information.

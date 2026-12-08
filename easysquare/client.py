@@ -14,12 +14,12 @@ from urllib.parse import urlencode
 import requests
 
 
-_UUID_RE = re.compile(
+_UUID_REGEX = re.compile(
     r"\b[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\b"
 )
-_MONTH_RE = re.compile(r"(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])(?!-\d)")
-_KWH_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*kWh\b", re.IGNORECASE)
-_PERCENT_RE = re.compile(r"[+-]?\d+(?:[.,]\d+)?\s*%")
+_MONTH_REGEX = re.compile(r"(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])(?!-\d)")
+_KWH_REGEX = re.compile(r"(\d+(?:[.,]\d+)?)\s*kWh\b", re.IGNORECASE)
+_PERCENT_REGEX = re.compile(r"[+-]?\d+(?:[.,]\d+)?\s*%")
 
 
 class EasysquareError(Exception):
@@ -193,8 +193,8 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
             continue
 
         candidate_text = _normalized_text(candidate)
-        ids = _UUID_RE.findall(candidate_text)
-        months = _MONTH_RE.findall(candidate_text)
+        ids = _UUID_REGEX.findall(candidate_text)
+        months = _MONTH_REGEX.findall(candidate_text)
         if not ids or not months:
             continue
 
@@ -208,8 +208,8 @@ def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
                 "category": category,
                 "period": months[-1],
                 "ids": list(dict.fromkeys(ids)),
-                "consumption_kwh": _KWH_RE.findall(candidate_text),
-                "percentages": _PERCENT_RE.findall(candidate_text),
+                "consumption_kwh": _KWH_REGEX.findall(candidate_text),
+                "percentages": _PERCENT_REGEX.findall(candidate_text),
             }
         )
 
@@ -230,7 +230,7 @@ def _find_consumption_candidate(
     candidate: ET.Element | None = element
     while candidate is not None:
         candidate_text = _normalized_text(candidate)
-        if _UUID_RE.search(candidate_text) and _MONTH_RE.search(candidate_text):
+        if _UUID_REGEX.search(candidate_text) and _MONTH_REGEX.search(candidate_text):
             break
         candidate = parents.get(candidate)
     return candidate
