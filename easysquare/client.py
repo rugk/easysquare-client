@@ -58,11 +58,13 @@ class EasysquareClient:
     ) -> None:
         self.config = config or EasysquareConfig()
         self.session = session if session is not None else requests.Session()
+        self._owns_session = session is None
         self._logged_in = False
 
     def close(self) -> None:
-        """Close the underlying HTTP session."""
-        self.session.close()
+        """Close the HTTP session if this client created it."""
+        if self._owns_session:
+            self.session.close()
 
     def __enter__(self) -> EasysquareClient:
         return self
