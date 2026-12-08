@@ -17,6 +17,12 @@ The observed authentication endpoint is:
 
 `POST /meinelwb/api5/authenticate?api=6.280&sap-language=de`
 
+The client defaults to the paths observed here, but `base_url`, `login_page_path`,
+`authentication_path`, and `boxlist_path` are configurable through
+`EasysquareConfig`; the CLI also exposes them as options/environment variables.
+Configured endpoint paths are appended to the base URL, allowing portal-specific
+paths and reverse-proxy prefixes without changing client code.
+
 The login request body contains a form field named `sap-ffield_b64`. The supplied notes describe its value as a Base64-encoded query-string-style credential string. Base64 is encoding, not encryption. The notes report the username is uppercased before encoding; verify that behavior with an authorized account rather than assuming it is universal.
 
 The successful login HAR shows an empty response body, HTTP 200, and several session-related cookies. The failed login capture returns HTTP 401 with an XML error meaning the username or password is incorrect. Check status and handle error responses; do not treat an empty successful response body as a failure by itself.

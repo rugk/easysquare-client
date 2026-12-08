@@ -105,18 +105,72 @@ class ParseBoxlistTests(unittest.TestCase):
 class EasysquareClientTests(unittest.TestCase):
     """Tests for HTTP retrieval behavior."""
 
+    def test_existing_positional_config_arguments_keep_their_order(self) -> None:
+        """Append new endpoint settings without shifting prior config fields."""
+        config = EasysquareConfig("https://portal.example", "APP", "123")
+
+        self.assertEqual(config.base_url, "https://portal.example")
+        self.assertEqual(config.application, "APP")
+        self.assertEqual(config.sap_client, "123")
+
+    def test_login_uses_configured_endpoint_paths(self) -> None:
+        """Resolve login and authentication paths against the custom base URL."""
+        session = MagicMock()
+        client = EasysquareClient(
+            config=EasysquareConfig(
+                base_url="https://portal.example/tenant/",
+                login_page_path="/signin/",
+                authentication_path="/auth/submit",
+            ),
+            session=session,
+        )
+
+        client.login("user", "password")
+
+        session.get.assert_called_once_with(
+            "https://portal.example/tenant/signin/",
+            timeout=30.0,
+        )
+        self.assertEqual(
+            session.post.call_args.args[0],
+            "https://portal.example/tenant/auth/submit",
+        )
+        self.assertEqual(
+            session.post.call_args.kwargs["headers"]["Referer"],
+            "https://portal.example/tenant/signin/",
+        )
+        self.assertEqual(
+            session.post.call_args.kwargs["headers"]["Origin"],
+            "https://portal.example",
+        )
+
     def test_streams_and_parses_boxlist_response(self) -> None:
         """Fetch the response as a bounded stream and parse its XML."""
         session = MagicMock()
         response = session.get.return_value.__enter__.return_value
         response.iter_content.return_value = [_BOXLIST_XML.encode("utf-8")]
-        client = EasysquareClient(session=session)
+        client = EasysquareClient(
+            config=EasysquareConfig(
+                base_url="https://portal.example/tenant",
+                login_page_path="signin",
+                boxlist_path="/api/boxlist",
+            ),
+            session=session,
+        )
         client._logged_in = True
 
         result = client.get_consumption_entries()
 
         self.assertEqual(len(result), 2)
         session.get.assert_called_once()
+        self.assertEqual(
+            session.get.call_args.args[0],
+            "https://portal.example/tenant/api/boxlist",
+        )
+        self.assertEqual(
+            session.get.call_args.kwargs["headers"]["Referer"],
+            "https://portal.example/tenant/signin",
+        )
         self.assertTrue(session.get.call_args.kwargs["stream"])
         session.get.return_value.__exit__.assert_called_once()
 

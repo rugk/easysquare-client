@@ -21,11 +21,25 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Fetch Easysquare heating and hot-water consumption data."
     )
+    defaults = EasysquareConfig()
     parser.add_argument(
         "--base-url",
+        default=os.getenv("EASYSQUARE_BASE_URL", defaults.base_url),
+    )
+    parser.add_argument(
+        "--login-page-path",
+        default=os.getenv("EASYSQUARE_LOGIN_PAGE_PATH", defaults.login_page_path),
+    )
+    parser.add_argument(
+        "--authentication-path",
         default=os.getenv(
-            "EASYSQUARE_BASE_URL", "https://portal1s.easysquare.com"
+            "EASYSQUARE_AUTHENTICATION_PATH",
+            defaults.authentication_path,
         ),
+    )
+    parser.add_argument(
+        "--boxlist-path",
+        default=os.getenv("EASYSQUARE_BOXLIST_PATH", defaults.boxlist_path),
     )
     parser.add_argument(
         "--application",
@@ -45,6 +59,9 @@ def main() -> int:
 
     config = EasysquareConfig(
         base_url=args.base_url,
+        login_page_path=args.login_page_path,
+        authentication_path=args.authentication_path,
+        boxlist_path=args.boxlist_path,
         application=args.application,
         sap_client=args.sap_client,
     )

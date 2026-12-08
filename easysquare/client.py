@@ -7,7 +7,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import requests
 
@@ -43,6 +43,9 @@ class EasysquareConfig:
     language: str = "de"
     timeout_seconds: float = 30.0
     max_response_bytes: int = MAX_RESPONSE_BYTES
+    login_page_path: str = "meinelwb/index.html"
+    authentication_path: str = "meinelwb/api5/authenticate"
+    boxlist_path: str = "prorex/xmlforms"
 
 
 class EasysquareClient:
@@ -74,8 +77,10 @@ class EasysquareClient:
         verified for other Easysquare instances.
         """
         base_url = self.config.base_url.rstrip("/")
-        login_page = f"{base_url}/meinelwb/index.html"
-        auth_url = f"{base_url}/meinelwb/api5/authenticate"
+        login_page = _endpoint_url(base_url, self.config.login_page_path)
+        auth_url = _endpoint_url(base_url, self.config.authentication_path)
+        origin = urlsplit(base_url)
+        origin_header = f"{origin.scheme}://{origin.netloc}"
 
         try:
             self.session.get(
@@ -101,7 +106,7 @@ class EasysquareClient:
                     "Accept": "text/html, */*; q=0.01",
                     "X-CSRF-Token": "fetch",
                     "X-Requested-With": "XMLHttpRequest",
-                    "Origin": base_url,
+                    "Origin": origin_header,
                     "Referer": login_page,
                     "oppc-id": str(uuid.uuid4()).upper(),
                 },
@@ -131,7 +136,11 @@ class EasysquareClient:
         if not self._logged_in:
             raise EasysquareError("Call login() before requesting consumption data")
 
-        url = f"{self.config.base_url.rstrip('/')}/prorex/xmlforms"
+        url = _endpoint_url(self.config.base_url, self.config.boxlist_path)
+        login_page = _endpoint_url(
+            self.config.base_url,
+            self.config.login_page_path,
+        )
         params = {
             "application": self.config.application,
             "sap-client": self.config.sap_client,
@@ -150,9 +159,7 @@ class EasysquareClient:
                 headers={
                     "Accept": "text/plain, */*; q=0.01",
                     "X-Requested-With": "XMLHttpRequest",
-                    "Referer": (
-                        f"{self.config.base_url.rstrip('/')}/meinelwb/index.html"
-                    ),
+                    "Referer": login_page,
                 },
                 timeout=self.config.timeout_seconds,
                 stream=True,
@@ -168,6 +175,11 @@ class EasysquareClient:
             ) from err
 
         return parse_boxlist(content, max_bytes=self.config.max_response_bytes)
+
+
+def _endpoint_url(base_url: str, path: str) -> str:
+    """Append a configurable endpoint path to the configured portal base URL."""
+    return f"{base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
 def _read_bounded_response(

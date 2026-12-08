@@ -15,7 +15,9 @@ EASYSQUARE_USERNAME='your-login' python -m easysquare
 
 The password is prompted securely, or can be supplied through
 `EASYSQUARE_PASSWORD`. Configuration can be adjusted with `--base-url`,
-`--application`, and `--sap-client`, or corresponding environment variables.
+`--login-page-path`, `--authentication-path`, `--boxlist-path`, `--application`,
+and `--sap-client`, or corresponding `EASYSQUARE_*` environment variables.
+Endpoint paths are relative to `--base-url` (leading slashes are ignored).
 
 ## Output
 
