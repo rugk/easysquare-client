@@ -15,8 +15,8 @@ _UUID_RE = re.compile(
     r"\b[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\b"
 )
 _MONTH_RE = re.compile(r"(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])(?!-\d)")
-_KWH_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*kWh\b", re.IGNORECASE)
-_PERCENT_RE = re.compile(r"[+-]?\d+(?:[.,]\d+)?\s*%")
+_KWH_RE = re.compile(r"([+-]?\d+(?:[.,]\d+)?)\s*kWh\b", re.IGNORECASE)
+_PERCENT_RE = re.compile(r"([+-]?\d+(?:[.,]\d+)?)\s*%")
 
 _CATEGORY_BY_BOX_ID: dict[str, Literal["heating", "hot_water"]] = {
     "HEATING": "heating",
@@ -24,14 +24,24 @@ _CATEGORY_BY_BOX_ID: dict[str, Literal["heating", "hot_water"]] = {
 }
 
 
+class ConsumptionComparisons(TypedDict):
+    """Named comparison values; meanings follow the observed UI provisionally."""
+
+    month_over_month_pct: float | None
+    year_over_year_pct: float | None
+    building_average_deviation_pct: float | None
+    average_user_deviation_pct: float | None
+
+
 class ConsumptionEntry(TypedDict):
-    """Visible consumption fields extracted from one box-list record."""
+    """Typed consumption fields extracted from one box-list record."""
 
     category: Literal["heating", "hot_water"]
     period: str
     ids: list[str]
-    consumption_kwh: list[str]
-    percentages: list[str]
+    date: str | None
+    consumption_kwh: float | None
+    comparisons: ConsumptionComparisons
 
 
 def parse_boxlist(
@@ -77,21 +87,45 @@ def parse_boxlist(
             seen.add(key)
 
             detail_rows = _detail_rows(head)
+            # The first row is only tentatively a building-average deviation;
+            # the reported UI identifies the second as average-user deviation.
+            building_average_rows = [
+                value
+                for title, value in detail_rows
+                if title == "Gebäude-Ø"
+            ]
             entries.append(
                 {
                     "category": category,
                     "period": period,
                     "ids": ids,
-                    "consumption_kwh": [
-                        value
-                        for row in detail_rows
-                        for value in _KWH_RE.findall(row)
-                    ],
-                    "percentages": [
-                        value
-                        for row in detail_rows
-                        for value in _PERCENT_RE.findall(row)
-                    ],
+                    "date": _direct_child_text(head, "date"),
+                    "consumption_kwh": _parse_value(
+                        _first_row_value(detail_rows, "Verbrauch"),
+                        _KWH_RE,
+                    ),
+                    "comparisons": {
+                        "month_over_month_pct": _parse_value(
+                            _first_row_value(detail_rows, "Monatsabw."),
+                            _PERCENT_RE,
+                        ),
+                        "year_over_year_pct": _parse_value(
+                            _first_row_value(detail_rows, "Jahresabw."),
+                            _PERCENT_RE,
+                        ),
+                        "building_average_deviation_pct": _parse_value(
+                            building_average_rows[0]
+                            if building_average_rows
+                            else None,
+                            _PERCENT_RE,
+                        ),
+                        "average_user_deviation_pct": _parse_value(
+                            building_average_rows[1]
+                            if len(building_average_rows) > 1
+                            else None,
+                            _PERCENT_RE,
+                        ),
+                    },
                 }
             )
 
@@ -133,14 +167,44 @@ def _extract_period(head: ET.Element) -> str | None:
     return next(iter(periods)) if len(periods) == 1 else None
 
 
-def _detail_rows(head: ET.Element) -> list[str]:
+def _detail_rows(head: ET.Element) -> list[tuple[str, str]]:
     details = next(
         (child for child in head if _local_name(child.tag) == "details"),
         None,
     )
     if details is None:
         return []
-    return [_text(row) for row in _children(details, "row")]
+    return [
+        (" ".join(row.get("title", "").split()), _text(row))
+        for row in _children(details, "row")
+    ]
+
+
+def _first_row_value(
+    rows: list[tuple[str, str]],
+    title: str,
+) -> str | None:
+    return next((value for row_title, value in rows if row_title == title), None)
+
+
+def _parse_value(value: str | None, pattern: re.Pattern[str]) -> float | None:
+    if value is None:
+        return None
+    match = pattern.search(value)
+    if match is None:
+        return None
+    return float(match.group(1).replace(",", "."))
+
+
+def _direct_child_text(element: ET.Element, name: str) -> str | None:
+    child = next(
+        (child for child in element if _local_name(child.tag) == name),
+        None,
+    )
+    if child is None:
+        return None
+    value = _text(child)
+    return value or None
 
 
 def _children(element: ET.Element, name: str) -> list[ET.Element]:

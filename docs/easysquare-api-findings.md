@@ -48,7 +48,16 @@ Session-cookie values are bearer-like secrets. The supplied captures include ses
 
 The supplied formatted box-list XML retains useful structure: entries are represented by `head` elements inside `box` elements, with `id` and `originalId` children, period criteria under `sortCriteria`, and display values in `details/row`. In that capture, the containing boxes use `boxid="HEATING"` and `boxid="HOT_WATER"`. These identifiers provide a better category signal than localized category labels for this captured instance, but their consistency across portal instances is unverified.
 
-The parser uses those box IDs to classify entries and extracts each period, identifier, and visible detail value from its corresponding `head`. It preserves kWh and percentage values as strings and does not claim the percentages' meanings. The observed XML namespace and element structure are still based on one supplied response, not a guaranteed API contract.
+The parser uses those box IDs to classify entries and extracts each period, identifier, date, and detail value from its corresponding `head`. Numeric readings and comparisons are returned as numbers; placeholders such as `-` become `null`. The date is exposed as the source ISO-8601 string. Its role as a creation or modification timestamp is not established by the capture.
+
+Comparison values are represented by named fields:
+
+- `month_over_month_pct` comes from `Monatsabw.`.
+- `year_over_year_pct` comes from `Jahresabw.`; interpreting this as a previous-year comparison is plausible but unverified.
+- `building_average_deviation_pct` is the first `Gebäude-Ø` row.
+- `average_user_deviation_pct` is the second `Gebäude-Ø` row. The supplied UI observation shows this value as a deviation from the average user.
+
+The two `Gebäude-Ø` rows have identical titles, so their mapping is positional for this capture. The first is not shown in the reported UI. Additional reported clues—the detail/action name `dev_avg_b_s`, localization key `eq_avg_building`, and `eta:FORMAT_A_visibility.expression`—may indicate a building-average value and conditional visibility, but do not establish either interpretation. Keep both values separate and nullable rather than suppressing or merging one. These names and mappings remain provisional until confirmed against another sanitized response.
 
 Before relying on extraction in production:
 
@@ -62,7 +71,7 @@ Before relying on extraction in production:
 
 ## MVP architecture
 
-Keep the extractor independent of Home Assistant. The client should own the HTTP session, login, and request parameters; a separate parser should turn the box-list XML into structured entries. Return normalized records containing category, period, consumption, unit, and any comparison strings whose meaning is not yet verified. A CLI can be used to validate retrieval before Home Assistant sensors or coordinators are introduced.
+Keep the extractor independent of Home Assistant. The client should own the HTTP session, login, and request parameters; a separate parser should turn the box-list XML into typed entries. A CLI can be used to validate retrieval before Home Assistant sensors or coordinators are introduced.
 
 Use timeouts, handle non-success statuses explicitly, and poll infrequently because this data is expected to update infrequently. Do not log credentials, cookies, or detailed personal form responses.
 

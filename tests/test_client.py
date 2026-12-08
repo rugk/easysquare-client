@@ -15,10 +15,13 @@ _BOXLIST_XML = """<?xml version="1.0"?>
       <head>
         <id>11111111-1111-4111-8111-111111111111</id>
         <originalId>22222222-2222-4222-8222-222222222222</originalId>
+        <date>2026-11-23T03:30:15Z</date>
         <details>
           <row title="Verbrauch">196,517 kWh</row>
           <row title="Monatsabw.">166,66 %</row>
+          <row title="Jahresabw.">-</row>
           <row title="Gebäude-Ø">-4,03 %</row>
+          <row title="Gebäude-Ø">-17,0 %</row>
         </details>
         <sortCriteria>
           <criterion title="Zeitraum">2026-10</criterion>
@@ -48,7 +51,7 @@ class ParseBoxlistTests(unittest.TestCase):
     """Tests for parsing Easysquare box-list responses."""
 
     def test_extracts_entries_by_box_id_and_head_structure(self) -> None:
-        """Use box IDs and per-head child elements rather than display labels."""
+        """Map labeled values and retain ambiguous duplicate rows separately."""
         result = parse_boxlist(_BOXLIST_XML)
 
         self.assertEqual(len(result), 2)
@@ -61,10 +64,20 @@ class ParseBoxlistTests(unittest.TestCase):
                 "22222222-2222-4222-8222-222222222222",
             ],
         )
-        self.assertEqual(result[0]["consumption_kwh"], ["196,517"])
-        self.assertEqual(result[0]["percentages"], ["166,66 %", "-4,03 %"])
+        self.assertEqual(result[0]["date"], "2026-11-23T03:30:15Z")
+        self.assertAlmostEqual(result[0]["consumption_kwh"], 196.517)
+        self.assertNotIn("percentages", result[0])
+        self.assertEqual(
+            result[0]["comparisons"],
+            {
+                "month_over_month_pct": 166.66,
+                "year_over_year_pct": None,
+                "building_average_deviation_pct": -4.03,
+                "average_user_deviation_pct": -17.0,
+            },
+        )
         self.assertEqual(result[1]["category"], "hot_water")
-        self.assertEqual(result[1]["consumption_kwh"], ["37,681"])
+        self.assertAlmostEqual(result[1]["consumption_kwh"], 37.681)
 
     def test_does_not_infer_category_from_display_text(self) -> None:
         """Ignore localized labels when the record has no recognized box ID."""

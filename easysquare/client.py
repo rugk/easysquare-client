@@ -14,12 +14,14 @@ import requests
 from .errors import AuthenticationError, EasysquareError, ResponseParseError
 from .parsing import (
     MAX_RESPONSE_BYTES,
+    ConsumptionComparisons,
     ConsumptionEntry,
     parse_boxlist,
 )
 
 __all__ = [
     "AuthenticationError",
+    "ConsumptionComparisons",
     "ConsumptionEntry",
     "EasysquareClient",
     "EasysquareConfig",
