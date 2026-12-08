@@ -7,7 +7,7 @@ from easysquare.client import ResponseParseError, parse_boxlist
 
 class ParseBoxlistTests(unittest.TestCase):
     def test_extracts_heating_and_hot_water_entries(self) -> None:
-        xml = b"""<?xml version=\"1.0\"?>
+        xml = """<?xml version=\"1.0\"?>
         <root>
           <entry>
             <id>0A10B1B9-0208-1FD1-B9DD-F7B6DC1D5810</id>

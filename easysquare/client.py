@@ -167,18 +167,21 @@ class EasysquareClient:
         return parse_boxlist(response.content)
 
 
-def parse_boxlist(xml_content: bytes) -> list[dict[str, Any]]:
+def parse_boxlist(xml_content: str | bytes) -> list[dict[str, object]]:
     """Extract recognizable monthly entries from a box-list XML response.
 
     The supplied formatted examples do not retain original XML element names.
     This initial parser therefore extracts visible category names, periods,
     UUIDs, kWh strings, and percentages without assigning meanings to metrics.
     """
+    if isinstance(xml_content, bytes):
+        if b"<!DOCTYPE" in xml_content.upper():
+            raise ResponseParseError("DOCTYPE declarations are not allowed")
+    elif "<!DOCTYPE" in xml_content.upper():
+        raise ResponseParseError("DOCTYPE declarations are not allowed")
+
     if len(xml_content) > 5_000_000:
         raise ResponseParseError("Easysquare XML response is unexpectedly large")
-
-    if b"<!DOCTYPE" in xml_content.upper():
-        raise ResponseParseError("DOCTYPE is not accepted in Easysquare responses")
 
     try:
         root = ET.fromstring(xml_content)
@@ -190,7 +193,7 @@ def parse_boxlist(xml_content: bytes) -> list[dict[str, Any]]:
     seen: set[tuple[str, str, str]] = set()
 
     for element in root.iter():
-        category = _category_from_text(_normalized_text(element))
+        category = _category_from_text(_direct_text(element))
         if category is None:
             continue
 
@@ -246,3 +249,7 @@ def _category_from_text(text: str) -> str | None:
     if "Heizverbräuche" in text:
         return "heating"
     return None
+
+def _direct_text(element: ET.Element) -> str:
+    """Return normalized text contained directly in one XML element."""
+    return " ".join((element.text or "").split())
