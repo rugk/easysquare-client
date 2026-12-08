@@ -3,6 +3,8 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from easysquare.client import EasysquareClient, EasysquareConfig
 from easysquare.errors import EasysquareError
 
@@ -90,6 +92,68 @@ class EasysquareClientTests(unittest.TestCase):
         )
         self.assertTrue(session.get.call_args.kwargs["stream"])
         session.get.return_value.__exit__.assert_called_once()
+
+    def test_logout_uses_configured_get_endpoint(self) -> None:
+        """Send the captured GET logoff request using the session cookie jar."""
+        session = MagicMock()
+        client = EasysquareClient(
+            config=EasysquareConfig(
+                base_url="https://portal.example/tenant",
+                login_page_path="signin",
+                logout_path="/account/logout",
+            ),
+            session=session,
+        )
+        client._logged_in = True
+
+        client.logout()
+
+        session.get.assert_called_once()
+        call = session.get.call_args
+        self.assertEqual(call.args[0], "https://portal.example/tenant/account/logout")
+        self.assertEqual(call.kwargs["params"], {"_": call.kwargs["headers"]["utc"]})
+        self.assertEqual(call.kwargs["headers"]["Accept"], "*/*")
+        self.assertEqual(call.kwargs["headers"]["Referer"], "https://portal.example/tenant/signin")
+        self.assertTrue(call.kwargs["headers"]["oppc-id"])
+        self.assertFalse(client._logged_in)
+
+    def test_logout_is_optional_on_close(self) -> None:
+        """Allow callers to disable the default logout-on-close behavior."""
+        session = MagicMock()
+        client = EasysquareClient(
+            config=EasysquareConfig(logout_on_close=False),
+            session=session,
+        )
+        client._logged_in = True
+
+        client.close()
+
+        session.get.assert_not_called()
+        session.close.assert_not_called()
+
+        logout_session = MagicMock()
+        logout_client = EasysquareClient(session=logout_session)
+        logout_client._logged_in = True
+
+        logout_client.close()
+
+        logout_session.get.assert_called_once()
+        logout_session.close.assert_not_called()
+
+    def test_logout_on_close_defaults_to_enabled(self) -> None:
+        self.assertTrue(EasysquareConfig().logout_on_close)
+
+    def test_logout_request_failures_are_reported(self) -> None:
+        """Keep the login state and report transport errors on logout."""
+        session = MagicMock()
+        session.get.side_effect = requests.ConnectionError("offline")
+        client = EasysquareClient(session=session)
+        client._logged_in = True
+
+        with self.assertRaisesRegex(EasysquareError, "logout endpoint"):
+            client.logout()
+
+        self.assertTrue(client._logged_in)
 
     def test_rejects_oversized_http_response(self) -> None:
         """Stop streaming when the configured response limit is exceeded."""

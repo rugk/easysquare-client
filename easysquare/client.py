@@ -46,6 +46,8 @@ class EasysquareConfig:
     login_page_path: str = "meinelwb/index.html"
     authentication_path: str = "meinelwb/api5/authenticate"
     boxlist_path: str = "prorex/xmlforms"
+    logout_path: str = "meinelwb/api5/logoff"
+    logout_on_close: bool = True
 
 
 class EasysquareClient:
@@ -62,9 +64,13 @@ class EasysquareClient:
         self._logged_in = False
 
     def close(self) -> None:
-        """Close the HTTP session if this client created it."""
-        if self._owns_session:
-            self.session.close()
+        """Optionally log out, then close an HTTP session created by this client."""
+        try:
+            if self.config.logout_on_close and self._logged_in:
+                self.logout()
+        finally:
+            if self._owns_session:
+                self.session.close()
 
     def __enter__(self) -> EasysquareClient:
         return self
@@ -132,6 +138,36 @@ class EasysquareClient:
             ) from err
 
         self._logged_in = True
+
+    def logout(self) -> None:
+        """Log out of the portal using the authenticated session cookies."""
+        if not self._logged_in:
+            raise EasysquareError("Call login() before logging out")
+
+        base_url = self.config.base_url.rstrip("/")
+        logout_url = _endpoint_url(base_url, self.config.logout_path)
+        login_page = _endpoint_url(base_url, self.config.login_page_path)
+        timestamp = str(int(time.time() * 1000))
+
+        try:
+            self.session.get(
+                logout_url,
+                params={"_": timestamp},
+                headers={
+                    "Accept": "*/*",
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Referer": login_page,
+                    "oppc-id": str(uuid.uuid4()).upper(),
+                    "utc": timestamp,
+                },
+                timeout=self.config.timeout_seconds,
+            ).raise_for_status()
+        except requests.RequestException as err:
+            raise EasysquareError(
+                "Could not reach the Easysquare logout endpoint"
+            ) from err
+
+        self._logged_in = False
 
     def get_consumption_entries(self) -> list[ConsumptionEntry]:
         """Fetch and parse the consumption box list."""

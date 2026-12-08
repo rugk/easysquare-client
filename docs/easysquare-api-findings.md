@@ -27,6 +27,16 @@ The login request body contains a form field named `sap-ffield_b64`. The supplie
 
 The successful login HAR shows an empty response body, HTTP 200, and several session-related cookies. The failed login capture returns HTTP 401 with an XML error meaning the username or password is incorrect. Check status and handle error responses; do not treat an empty successful response body as a failure by itself.
 
+## Logout
+
+The supplied `logoff.har` records a successful `GET /meinelwb/api5/logoff`
+request, with a cache-buster query parameter and the portal session's cookies.
+It is a GET request and the captured response status is 200. The
+client exposes `logout()` and calls it on close by default; set
+`logout_on_close=False` to disable that behavior. The logout path is
+configurable alongside the other endpoint paths. This observed request is
+evidence from one portal capture, not a public API contract.
+
 ## Box-list request and available data
 
 The captured request is equivalent to:
