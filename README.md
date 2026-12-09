@@ -80,9 +80,18 @@ Shortened example:
 python -m unittest discover -s tests
 ```
 
+## Publishing
+
+Publishing runs for a published GitHub Release. Before the first release,
+configure a PyPI trusted publisher for the `rugk/ha-integration-easysquare`
+repository, using the `publish.yml` workflow and the `pypi` environment. Tag
+releases with the project version, such as `v0.1.0`; the workflow checks the tag,
+runs tests, builds and validates distributions, then publishes stable releases.
+Prereleases are built but not published.
+
 ## Limitations and security
 
-This MVP is based on one supplied Easysquare portal capture. Its application ID,
+This client is based on one supplied Easysquare portal capture. Its application ID,
 SAP client, API version, box IDs, and localized labels may differ on other
 instances. The formatted XML preserves useful element structure, but the
 comparison meanings and repeated labels are not a verified API contract.
