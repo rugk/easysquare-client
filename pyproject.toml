@@ -13,8 +13,8 @@ license-files = ["LICENSE"]
 dependencies = ["aiohttp>=3.9,<4"]
 
 [project.urls]
-Repository = "https://github.com/rugk/ha-integration-easysquare"
-Issues = "https://github.com/rugk/ha-integration-easysquare/issues"
+Repository = "https://github.com/rugk/easysquare-client"
+Issues = "https://github.com/rugk/easysquare-client/issues"
 
 [tool.setuptools.packages.find]
 include = ["easysquare*"]
