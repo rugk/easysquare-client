@@ -1,12 +1,16 @@
-# Easysquare consumption data MVP
+# Easysquare client
 
 A small standalone Python client and CLI for retrieving the Easysquare heating
-and hot-water consumption box list. It keeps HTTP cookies in a `requests`
-session and does not request individual detail forms by default.
+and hot-water consumption box list. It uses an `aiohttp` session for HTTP
+requests and does not request individual detail forms by default.
 
 ## Run
 
 Python 3.11+ is required.
+
+The client API is asynchronous and accepts a caller-managed
+`aiohttp.ClientSession`; Home Assistant can provide its shared session while
+the standalone CLI creates and closes its own.
 
 ```sh
 python -m pip install -e .
@@ -19,7 +23,7 @@ The password is prompted securely, or can be supplied through
 `--sap-client`, and `--logout-path`, or corresponding `EASYSQUARE_*`
 environment variables. Logout-on-close is enabled by default; use
 `--no-logout-on-close` or `EASYSQUARE_LOGOUT_ON_CLOSE=false` to disable it.
-`client.logout()` is also available for explicit logout.
+The async `client.logout()` method is also available for explicit logout.
 Endpoint paths are relative to `--base-url` (leading slashes are ignored).
 
 ## Output
@@ -76,9 +80,18 @@ Shortened example:
 python -m unittest discover -s tests
 ```
 
+## Publishing
+
+Publishing runs for a published GitHub Release. Before the first release,
+configure a PyPI trusted publisher for the `rugk/ha-integration-easysquare`
+repository, using the `publish.yml` workflow and the `pypi` environment. Tag
+releases with the project version, such as `v0.1.0`; the workflow checks the tag,
+runs tests, builds and validates distributions, then publishes stable releases.
+Prereleases are built but not published.
+
 ## Limitations and security
 
-This MVP is based on one supplied Easysquare portal capture. Its application ID,
+This client is based on one supplied Easysquare portal capture. Its application ID,
 SAP client, API version, box IDs, and localized labels may differ on other
 instances. The formatted XML preserves useful element structure, but the
 comparison meanings and repeated labels are not a verified API contract.
@@ -86,3 +99,7 @@ Validate the mapping against another sanitized response before relying on it.
 
 Use HTTPS. Do not log or commit passwords, encoded credentials, session cookies,
 unredacted HAR files, or responses containing tenant personal data.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](./LICENSE).

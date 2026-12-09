@@ -1,4 +1,4 @@
-"""Parsing helpers for Easysquare box-list responses."""
+"""Parsing helpers for Easysquare box-list XML responses."""
 
 from __future__ import annotations
 

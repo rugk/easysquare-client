@@ -1,14 +1,20 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "easysquare-mvp"
+name = "easysquare-client"
 version = "0.1.0"
-description = "Minimal client for retrieving Easysquare consumption data"
+description = "Async client for retrieving Easysquare consumption data"
 requires-python = ">=3.11"
 readme = "README.md"
-dependencies = ["requests>=2.31,<3"]
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["aiohttp>=3.9,<4"]
+
+[project.urls]
+Repository = "https://github.com/rugk/easysquare-client"
+Issues = "https://github.com/rugk/easysquare-client/issues"
 
 [tool.setuptools.packages.find]
 include = ["easysquare*"]
