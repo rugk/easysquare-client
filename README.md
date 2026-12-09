@@ -1,12 +1,16 @@
 # Easysquare consumption data MVP
 
 A small standalone Python client and CLI for retrieving the Easysquare heating
-and hot-water consumption box list. It keeps HTTP cookies in a `requests`
-session and does not request individual detail forms by default.
+and hot-water consumption box list. It uses an `aiohttp` session for HTTP
+requests and does not request individual detail forms by default.
 
 ## Run
 
 Python 3.11+ is required.
+
+The client API is asynchronous and accepts a caller-managed
+`aiohttp.ClientSession`; Home Assistant can provide its shared session while
+the standalone CLI creates and closes its own.
 
 ```sh
 python -m pip install -e .
@@ -19,7 +23,7 @@ The password is prompted securely, or can be supplied through
 `--sap-client`, and `--logout-path`, or corresponding `EASYSQUARE_*`
 environment variables. Logout-on-close is enabled by default; use
 `--no-logout-on-close` or `EASYSQUARE_LOGOUT_ON_CLOSE=false` to disable it.
-`client.logout()` is also available for explicit logout.
+The async `client.logout()` method is also available for explicit logout.
 Endpoint paths are relative to `--base-url` (leading slashes are ignored).
 
 ## Output

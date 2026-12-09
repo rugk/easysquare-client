@@ -3,17 +3,33 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import getpass
 import json
 import os
 import sys
 
+import aiohttp
+
 from .client import (
     AuthenticationError,
+    ConsumptionEntry,
     EasysquareClient,
     EasysquareConfig,
     EasysquareError,
 )
+
+
+async def _fetch_entries(
+    config: EasysquareConfig,
+    username: str,
+    password: str,
+) -> list[ConsumptionEntry]:
+    """Fetch consumption data with a caller-managed aiohttp session."""
+    async with aiohttp.ClientSession() as session:
+        async with EasysquareClient(session=session, config=config) as client:
+            await client.login(username, password)
+            return await client.get_consumption_entries()
 
 
 def main() -> int:
@@ -91,9 +107,7 @@ def main() -> int:
     )
 
     try:
-        with EasysquareClient(config) as client:
-            client.login(username, password)
-            entries = client.get_consumption_entries()
+        entries = asyncio.run(_fetch_entries(config, username, password))
     except AuthenticationError as err:
         print(f"Authentication failed: {err}", file=sys.stderr)
         return 2
