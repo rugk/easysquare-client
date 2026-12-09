@@ -20,6 +20,13 @@ _BOXLIST_XML = b"""<boxlist xmlns="http://www.openpromos.com/OPPC/XMLForms">
 </boxlist>"""
 
 
+def _login(client: EasysquareClient, session: MagicMock) -> None:
+    """Establish an authenticated test session through the public login method."""
+    session.post.return_value.status_code = 200
+    client.login("user", "password")
+    session.reset_mock()
+
+
 class EasysquareClientTests(unittest.TestCase):
     """Tests for HTTP retrieval behavior."""
 
@@ -75,7 +82,7 @@ class EasysquareClientTests(unittest.TestCase):
             ),
             session=session,
         )
-        client._logged_in = True
+        _login(client, session)
 
         result = client.get_consumption_entries()
 
@@ -104,7 +111,7 @@ class EasysquareClientTests(unittest.TestCase):
             ),
             session=session,
         )
-        client._logged_in = True
+        _login(client, session)
 
         client.logout()
 
@@ -115,7 +122,9 @@ class EasysquareClientTests(unittest.TestCase):
         self.assertEqual(call.kwargs["headers"]["Accept"], "*/*")
         self.assertEqual(call.kwargs["headers"]["Referer"], "https://portal.example/tenant/signin")
         self.assertTrue(call.kwargs["headers"]["oppc-id"])
-        self.assertFalse(client._logged_in)
+        with self.assertRaisesRegex(EasysquareError, "Call login"):
+            client.get_consumption_entries()
+        session.get.assert_called_once()
 
     def test_logout_is_optional_on_close(self) -> None:
         """Allow callers to disable the default logout-on-close behavior."""
@@ -124,7 +133,7 @@ class EasysquareClientTests(unittest.TestCase):
             config=EasysquareConfig(logout_on_close=False),
             session=session,
         )
-        client._logged_in = True
+        _login(client, session)
 
         client.close()
 
@@ -133,7 +142,7 @@ class EasysquareClientTests(unittest.TestCase):
 
         logout_session = MagicMock()
         logout_client = EasysquareClient(session=logout_session)
-        logout_client._logged_in = True
+        _login(logout_client, logout_session)
 
         logout_client.close()
 
@@ -141,19 +150,24 @@ class EasysquareClientTests(unittest.TestCase):
         logout_session.close.assert_not_called()
 
     def test_logout_on_close_defaults_to_enabled(self) -> None:
+        """Enable logout-on-close by default while keeping it configurable."""
         self.assertTrue(EasysquareConfig().logout_on_close)
 
     def test_logout_request_failures_are_reported(self) -> None:
         """Keep the login state and report transport errors on logout."""
         session = MagicMock()
-        session.get.side_effect = requests.ConnectionError("offline")
         client = EasysquareClient(session=session)
-        client._logged_in = True
+        _login(client, session)
+        session.get.side_effect = requests.ConnectionError("offline")
 
         with self.assertRaisesRegex(EasysquareError, "logout endpoint"):
             client.logout()
 
-        self.assertTrue(client._logged_in)
+        session.get.side_effect = None
+        session.get.return_value.__enter__.return_value.iter_content.return_value = [
+            _BOXLIST_XML
+        ]
+        self.assertEqual(len(client.get_consumption_entries()), 1)
 
     def test_rejects_oversized_http_response(self) -> None:
         """Stop streaming when the configured response limit is exceeded."""
@@ -164,7 +178,7 @@ class EasysquareClientTests(unittest.TestCase):
             config=EasysquareConfig(max_response_bytes=10),
             session=session,
         )
-        client._logged_in = True
+        _login(client, session)
 
         with self.assertRaisesRegex(EasysquareError, "exceeds the 10-byte limit"):
             client.get_consumption_entries()

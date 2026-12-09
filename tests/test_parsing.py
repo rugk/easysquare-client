@@ -132,6 +132,7 @@ class ParseBoxlistTests(unittest.TestCase):
             parse_boxlist(xml)
 
     def test_rejects_malformed_xml(self) -> None:
+        """Report malformed XML as a parser-specific error."""
         with self.assertRaisesRegex(ResponseParseError, "invalid XML"):
             parse_boxlist("<boxlist>")
 

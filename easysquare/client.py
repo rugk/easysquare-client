@@ -32,7 +32,7 @@ __all__ = [
 
 
 @dataclass(frozen=True)
-class EasysquareConfig:
+class EasysquareConfig:  # pylint: disable=too-many-instance-attributes
     """Portal and application settings for one Easysquare instance."""
 
     base_url: str = "https://portal1s.easysquare.com"
