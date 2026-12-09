@@ -32,6 +32,44 @@ placeholder values such as `-` are returned as `null`. Comparison names reflect
 the observed labels and UI, but the two repeated `Gebäude-Ø` rows are still
 provisional; see the API findings.
 
+Shortened example:
+```json
+[
+  {
+    "category": "heating",
+    "period": "2026-10",
+    "ids": [
+      "11111111-1111-4111-8111-111111111111",
+      "22222222-2222-4222-8222-222222222222"
+    ],
+    "date": "2026-11-23T03:30:15Z",
+    "consumption_kwh": 110.314,
+    "comparisons": {
+      "month_over_month_pct": 100.66,
+      "year_over_year_pct": null,
+      "building_average_deviation_pct": -7.03,
+      "average_user_deviation_pct": -20.0
+    }
+  },
+  {
+    "category": "hot_water",
+    "period": "2026-07",
+    "ids": [
+      "11111111-1111-4111-8111-111111111112",
+      "22222222-2222-4222-8222-2222222222223"
+    ],
+    "date": "2026-05-23T03:41:56Z",
+    "consumption_kwh": 47.811,
+    "comparisons": {
+      "month_over_month_pct": null,
+      "year_over_year_pct": null,
+      "building_average_deviation_pct": -22.06,
+      "average_user_deviation_pct": -80.86
+    }
+  }
+]
+```
+
 ## Tests
 
 ```sh
