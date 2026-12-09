@@ -21,12 +21,48 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Fetch Easysquare heating and hot-water consumption data."
     )
+    defaults = EasysquareConfig()
     parser.add_argument(
         "--base-url",
+        default=os.getenv("EASYSQUARE_BASE_URL", defaults.base_url),
+    )
+    parser.add_argument(
+        "--login-page-path",
+        default=os.getenv("EASYSQUARE_LOGIN_PAGE_PATH", defaults.login_page_path),
+    )
+    parser.add_argument(
+        "--authentication-path",
         default=os.getenv(
-            "EASYSQUARE_BASE_URL", "https://portal1s.easysquare.com"
+            "EASYSQUARE_AUTHENTICATION_PATH",
+            defaults.authentication_path,
         ),
     )
+    parser.add_argument(
+        "--boxlist-path",
+        default=os.getenv("EASYSQUARE_BOXLIST_PATH", defaults.boxlist_path),
+    )
+    parser.add_argument(
+        "--logout-path",
+        default=os.getenv("EASYSQUARE_LOGOUT_PATH", defaults.logout_path),
+    )
+    parser.add_argument(
+        "--logout-on-close",
+        action=argparse.BooleanOptionalAction,
+        default=defaults.logout_on_close,
+        help="Log out when closing the client session (enabled by default).",
+    )
+    logout_env = os.getenv("EASYSQUARE_LOGOUT_ON_CLOSE")
+    if logout_env is not None:
+        normalized_logout_env = logout_env.lower()
+        if normalized_logout_env in {"1", "true", "yes", "on"}:
+            parser.set_defaults(logout_on_close=True)
+        elif normalized_logout_env in {"0", "false", "no", "off"}:
+            parser.set_defaults(logout_on_close=False)
+        else:
+            parser.error(
+                "EASYSQUARE_LOGOUT_ON_CLOSE must be a boolean "
+                "(true/false, yes/no, on/off, or 1/0)"
+            )
     parser.add_argument(
         "--application",
         default=os.getenv("EASYSQUARE_APPLICATION", "ESQ_TENA_CSM"),
@@ -45,6 +81,11 @@ def main() -> int:
 
     config = EasysquareConfig(
         base_url=args.base_url,
+        login_page_path=args.login_page_path,
+        authentication_path=args.authentication_path,
+        boxlist_path=args.boxlist_path,
+        logout_path=args.logout_path,
+        logout_on_close=args.logout_on_close,
         application=args.application,
         sap_client=args.sap_client,
     )
