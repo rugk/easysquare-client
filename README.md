@@ -1,4 +1,4 @@
-# Easysquare consumption data MVP
+# Easysquare client
 
 A small standalone Python client and CLI for retrieving the Easysquare heating
 and hot-water consumption box list. It uses an `aiohttp` session for HTTP
@@ -90,3 +90,7 @@ Validate the mapping against another sanitized response before relying on it.
 
 Use HTTPS. Do not log or commit passwords, encoded credentials, session cookies,
 unredacted HAR files, or responses containing tenant personal data.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](./LICENSE).
