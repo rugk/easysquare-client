@@ -1,6 +1,6 @@
 # Easysquare client
 
-A small standalone Python client and CLI for retrieving the Easysquare heating
+A small standalone Python client and CLI for retrieving the [Easysquare](https://www.easysquare.com/) heating
 and hot-water consumption box list. It uses an `aiohttp` session for HTTP
 requests and does not request individual detail forms by default.
 
