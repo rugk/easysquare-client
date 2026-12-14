@@ -39,12 +39,8 @@ def main() -> int:
     )
     defaults = EasysquareConfig()
     parser.add_argument(
-        "--base-url",
-        default=os.getenv("EASYSQUARE_BASE_URL", defaults.base_url),
-    )
-    parser.add_argument(
-        "--login-page-path",
-        default=os.getenv("EASYSQUARE_LOGIN_PAGE_PATH", defaults.login_page_path),
+        "--login-url",
+        default=os.getenv("EASYSQUARE_LOGIN_URL", defaults.login_url),
     )
     parser.add_argument(
         "--authentication-path",
@@ -96,8 +92,7 @@ def main() -> int:
         password = getpass.getpass("Easysquare password: ")
 
     config = EasysquareConfig(
-        base_url=args.base_url,
-        login_page_path=args.login_page_path,
+        login_url=args.login_url,
         authentication_path=args.authentication_path,
         boxlist_path=args.boxlist_path,
         logout_path=args.logout_path,
