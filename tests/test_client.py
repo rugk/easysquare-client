@@ -62,31 +62,39 @@ async def _login(client: EasysquareClient) -> None:
 class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
     """Tests for asynchronous HTTP retrieval behavior."""
 
-    def test_existing_positional_config_arguments_keep_their_order(self) -> None:
-        """Append new endpoint settings without shifting prior config fields."""
-        config = EasysquareConfig("https://portal.example", "APP", "123")
+    def test_login_url_is_the_first_positional_config_value(self) -> None:
+        """Accept the full login URL as the config's first positional value."""
+        config = EasysquareConfig(
+            "https://portal.example/meinelwb/index.html",
+            "APP",
+            "123",
+        )
 
-        self.assertEqual(config.base_url, "https://portal.example")
+        self.assertEqual(
+            config.login_url,
+            "https://portal.example/meinelwb/index.html",
+        )
         self.assertEqual(config.application, "APP")
         self.assertEqual(config.sap_client, "123")
 
     def test_client_keeps_config_as_its_first_positional_argument(self) -> None:
         """Retain the original config argument position after session injection."""
         session, _, _ = _session()
-        config = EasysquareConfig(base_url="https://portal.example")
+        config = EasysquareConfig(
+            login_url="https://portal.example/meinelwb/index.html"
+        )
 
         client = EasysquareClient(config, session=session)
 
         self.assertIs(client.config, config)
 
     async def test_login_uses_configured_endpoint_paths(self) -> None:
-        """Resolve login and authentication paths against the custom base URL."""
+        """Resolve auth paths beside the configured full login URL."""
         session, _, _ = _session()
         client = EasysquareClient(
             session=session,
             config=EasysquareConfig(
-                base_url="https://portal.example/tenant/",
-                login_page_path="/signin/",
+                login_url="https://portal.example/tenant/index.html",
                 authentication_path="/auth/submit",
             ),
         )
@@ -94,7 +102,7 @@ class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
         await client.login("user", "password")
 
         session.get.assert_called_once_with(
-            "https://portal.example/tenant/signin/",
+            "https://portal.example/tenant/index.html",
             timeout=30.0,
         )
         self.assertEqual(
@@ -103,11 +111,42 @@ class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             session.post.call_args.kwargs["headers"]["Referer"],
-            "https://portal.example/tenant/signin/",
+            "https://portal.example/tenant/index.html",
         )
         self.assertEqual(
             session.post.call_args.kwargs["headers"]["Origin"],
             "https://portal.example",
+        )
+
+    async def test_full_login_url_resolves_client_endpoints(self) -> None:
+        """Resolve app endpoints beside the login page and boxlist at host root."""
+        session, _, _ = _session()
+        client = EasysquareClient(
+            session=session,
+            config=EasysquareConfig(
+                login_url="https://portal.example/meinelwb/index.html",
+            ),
+        )
+
+        await _login(client)
+        await client.get_consumption_entries()
+        await client.logout()
+
+        self.assertEqual(
+            session.get.call_args_list[0].args[0],
+            "https://portal.example/meinelwb/index.html",
+        )
+        self.assertEqual(
+            session.post.call_args.args[0],
+            "https://portal.example/meinelwb/api5/authenticate",
+        )
+        self.assertEqual(
+            session.get.call_args_list[1].args[0],
+            "https://portal.example/prorex/xmlforms",
+        )
+        self.assertEqual(
+            session.get.call_args_list[2].args[0],
+            "https://portal.example/meinelwb/api5/logoff",
         )
 
     async def test_streams_and_parses_boxlist_response(self) -> None:
@@ -116,8 +155,7 @@ class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
         client = EasysquareClient(
             session=session,
             config=EasysquareConfig(
-                base_url="https://portal.example/tenant",
-                login_page_path="signin",
+                login_url="https://portal.example/tenant/signin",
                 boxlist_path="/api/boxlist",
             ),
         )
@@ -130,7 +168,7 @@ class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.get.call_count, 2)
         self.assertEqual(
             session.get.call_args.args[0],
-            "https://portal.example/tenant/api/boxlist",
+            "https://portal.example/api/boxlist",
         )
         self.assertEqual(
             session.get.call_args.kwargs["headers"]["Referer"],
@@ -145,8 +183,7 @@ class EasysquareClientTests(unittest.IsolatedAsyncioTestCase):
         client = EasysquareClient(
             session=session,
             config=EasysquareConfig(
-                base_url="https://portal.example/tenant",
-                login_page_path="signin",
+                login_url="https://portal.example/tenant/signin",
                 logout_path="/account/logout",
             ),
         )

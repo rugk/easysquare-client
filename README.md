@@ -18,13 +18,16 @@ EASYSQUARE_USERNAME='your-login' python -m easysquare
 ```
 
 The password is prompted securely, or can be supplied through
-`EASYSQUARE_PASSWORD`. Configuration can be adjusted with `--base-url`,
-`--login-page-path`, `--authentication-path`, `--boxlist-path`, `--application`,
-`--sap-client`, and `--logout-path`, or corresponding `EASYSQUARE_*`
-environment variables. Logout-on-close is enabled by default; use
+`EASYSQUARE_PASSWORD`. Configuration can be adjusted with `--login-url`,
+`--authentication-path`, `--boxlist-path`, `--application`, `--sap-client`, and
+`--logout-path`, or corresponding `EASYSQUARE_*` environment variables.
+Provide the full login page URL (for example
+`https://portal1s.easysquare.com/meinelwb/index.html`). Authentication and
+logout paths are resolved relative to its containing directory; the box-list
+path is resolved from the URL's origin. Logout-on-close is enabled by default; use
 `--no-logout-on-close` or `EASYSQUARE_LOGOUT_ON_CLOSE=false` to disable it.
 The async `client.logout()` method is also available for explicit logout.
-Endpoint paths are relative to `--base-url` (leading slashes are ignored).
+Leading slashes on configurable endpoint paths are ignored.
 
 ## Output
 

@@ -8,7 +8,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import aiohttp
 
@@ -36,7 +36,7 @@ __all__ = [
 class EasysquareConfig:  # pylint: disable=too-many-instance-attributes
     """Portal and application settings for one Easysquare instance."""
 
-    base_url: str = "https://portal1s.easysquare.com"
+    login_url: str = "https://portal1s.easysquare.com/meinelwb/index.html"
     application: str = "ESQ_TENA_CSM"
     sap_client: str = "581"
     api_version: str = "6.280"
@@ -44,10 +44,9 @@ class EasysquareConfig:  # pylint: disable=too-many-instance-attributes
     language: str = "de"
     timeout_seconds: float = 30.0
     max_response_bytes: int = MAX_RESPONSE_BYTES
-    login_page_path: str = "meinelwb/index.html"
-    authentication_path: str = "meinelwb/api5/authenticate"
+    authentication_path: str = "api5/authenticate"
     boxlist_path: str = "prorex/xmlforms"
-    logout_path: str = "meinelwb/api5/logoff"
+    logout_path: str = "api5/logoff"
     logout_on_close: bool = True
 
 
@@ -81,10 +80,13 @@ class EasysquareClient:
         Username uppercasing follows the supplied portal notes and should be
         verified for other Easysquare instances.
         """
-        base_url = self.config.base_url.rstrip("/")
-        login_page = _endpoint_url(base_url, self.config.login_page_path)
-        auth_url = _endpoint_url(base_url, self.config.authentication_path)
-        origin = urlsplit(base_url)
+        login_page = self.config.login_url
+        login_directory = _url_directory(login_page)
+        auth_url = _endpoint_url(
+            login_directory,
+            self.config.authentication_path,
+        )
+        origin = urlsplit(login_page)
         origin_header = f"{origin.scheme}://{origin.netloc}"
 
         try:
@@ -144,9 +146,11 @@ class EasysquareClient:
         if not self._logged_in:
             raise EasysquareError("Call login() before logging out")
 
-        base_url = self.config.base_url.rstrip("/")
-        logout_url = _endpoint_url(base_url, self.config.logout_path)
-        login_page = _endpoint_url(base_url, self.config.login_page_path)
+        login_page = self.config.login_url
+        logout_url = _endpoint_url(
+            _url_directory(login_page),
+            self.config.logout_path,
+        )
         timestamp = str(int(time.time() * 1000))
 
         try:
@@ -175,11 +179,12 @@ class EasysquareClient:
         if not self._logged_in:
             raise EasysquareError("Call login() before requesting consumption data")
 
-        url = _endpoint_url(self.config.base_url, self.config.boxlist_path)
-        login_page = _endpoint_url(
-            self.config.base_url,
-            self.config.login_page_path,
+        origin = urlsplit(self.config.login_url)
+        portal_origin = urlunsplit(
+            (origin.scheme, origin.netloc, "", "", "")
         )
+        url = _endpoint_url(portal_origin, self.config.boxlist_path)
+        login_page = self.config.login_url
         params = {
             "application": self.config.application,
             "sap-client": self.config.sap_client,
@@ -215,9 +220,28 @@ class EasysquareClient:
         return parse_boxlist(content, max_bytes=self.config.max_response_bytes)
 
 
-def _endpoint_url(base_url: str, path: str) -> str:
-    """Append a configurable endpoint path to the configured portal base URL."""
-    return f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+def _url_directory(url: str) -> str:
+    """Return a URL's containing directory without query or fragment."""
+    parsed_url = urlsplit(url)
+    directory = parsed_url.path.rsplit("/", 1)[0] + "/"
+    return urlunsplit(
+        parsed_url._replace(path=directory, query="", fragment="")
+    )
+
+
+def _endpoint_url(endpoint_base_url: str, path: str) -> str:
+    """Append a configurable endpoint path to a URL directory or origin."""
+    parsed_base = urlsplit(endpoint_base_url)
+    base_path = parsed_base.path.rstrip("/")
+    endpoint_path = path.strip("/")
+    resolved_path = (
+        f"{base_path}/{endpoint_path}"
+        if base_path
+        else f"/{endpoint_path}"
+    )
+    if path.endswith("/") and not resolved_path.endswith("/"):
+        resolved_path += "/"
+    return urlunsplit(parsed_base._replace(path=resolved_path))
 
 
 async def _read_bounded_response(
